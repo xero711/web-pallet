@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'">
+  <meta name="description" content="ブラウザーだけで使える、無限に広がるキャンバスのお絵描きアプリ。">
+  <meta name="theme-color" content="#FAFAF8">
+  <title>無限キャンバス — お絵描き</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231D63ED'/%3E%3Cpath d='M8 22c5-1 6-10 16-12' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- アイコン定義（外部リソースを使わないインラインSVG） -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-brush" viewBox="0 0 24 24">
+      <path d="M20 4c-3.2 1.3-7.6 5.6-9.6 8.6l2 2c3-2 7.3-6.4 8.6-9.6z"/>
+      <path d="M10.2 13.4c-2.1-.2-3.8 1.1-4.1 3.2-.2 1.5-.9 2.6-2.3 3.3 2.5 1 5.8.7 7.5-1 1.1-1.1 1.3-2.7.9-3.5"/>
+    </symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24">
+      <path d="M8 20h12"/>
+      <path d="M4.6 14.6l9.2-9.2a2 2 0 0 1 2.8 0l2.9 2.9a2 2 0 0 1 0 2.8L11 19.6a1.4 1.4 0 0 1-1 .4H8.1a1.4 1.4 0 0 1-1-.4l-2.5-2.5a1.8 1.8 0 0 1 0-2.5z"/>
+      <path d="M9 10.2l5.8 5.8"/>
+    </symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24">
+      <path d="M7.5 14.4V7a1.5 1.5 0 0 1 3 0v4.5"/>
+      <path d="M10.5 11V4.5a1.5 1.5 0 0 1 3 0V11"/>
+      <path d="M13.5 11V6a1.5 1.5 0 0 1 3 0v5"/>
+      <path d="M16.5 11V8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-4.6-2.2L3.8 15a1.6 1.6 0 0 1 2.4-2.1l1.3 1.5"/>
+    </symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24">
+      <path d="M9 14L4 9l5-5"/>
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+    </symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24">
+      <path d="M15 14l5-5-5-5"/>
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v11"/>
+      <path d="M7 10l5 5 5-5"/>
+      <path d="M5 20h14"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16"/>
+      <path d="M10 11v6M14 11v6"/>
+      <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>
+      <path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/>
+    </symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24">
+      <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>
+      <rect x="8.5" y="8.5" width="7" height="7" rx="1"/>
+    </symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+      <circle cx="5.5" cy="12" r="1.2" fill="currentColor"/>
+      <circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+      <circle cx="18.5" cy="12" r="1.2" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 7.5v5.5M12 16.5v.01"/>
+    </symbol>
+  </svg>
+
+  <main id="stage" class="stage" data-cursor="draw">
+    <canvas id="gridCanvas" class="grid-layer" aria-hidden="true"></canvas>
+    <canvas id="inkCanvas" class="ink-layer" tabindex="0" role="application"
+            aria-roledescription="キャンバス" aria-label="描画キャンバス" aria-describedby="canvasHelp"></canvas>
+    <p id="canvasHelp" class="sr-only">
+      ドラッグで描画します。Spaceキーを押しながらドラッグ、または矢印キーで表示を移動できます。
+      Ctrlキーを押しながらホイール、またはプラス・マイナスキーで拡大縮小します。
+      B=ブラシ、E=消しゴム、H=手のひら、0=100%表示、1=全体表示。
+    </p>
+
+    <div id="emptyGuide" class="empty-guide" aria-hidden="true">
+      <p class="empty-guide-title">ここに自由に描けます</p>
+      <p class="hint-pointer">ドラッグで描画 ・ <kbd>Space</kbd>＋ドラッグで移動 ・ <kbd data-mod-key>Ctrl</kbd>＋ホイールで拡大縮小</p>
+      <p class="hint-touch">1本指で描画 ・ 2本指で移動と拡大縮小</p>
+    </div>
+  </main>
+
+  <header id="topbar" class="topbar">
+    <div class="chip brand">
+      <h1 class="app-name">無限キャンバス</h1>
+      <p id="saveState" class="save-state" role="status" data-state="idle"
+         title="描いた絵はこのブラウザー内に自動で保存されます">
+        <svg class="icon save-icon" aria-hidden="true" focusable="false"><use id="saveIconUse" href="#i-check"></use></svg>
+        <span id="saveText">ブラウザー内に自動保存</span>
+      </p>
+    </div>
+
+    <div class="chip view-controls" role="group" aria-label="表示">
+      <button type="button" class="btn icon-btn desktop-only" data-action="zoom-out" aria-label="縮小" title="縮小 (−)">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"></use></svg>
+      </button>
+      <button type="button" id="zoomReset" class="btn zoom-btn" data-action="zoom-reset"
+              aria-label="100%表示・原点に戻す（現在 100%）" title="100%・原点に戻す (0)" aria-keyshortcuts="0">
+        <span id="zoomText" class="zoom-text" aria-hidden="true">100%</span>
+      </button>
+      <button type="button" class="btn icon-btn desktop-only" data-action="zoom-in" aria-label="拡大" title="拡大 (+)">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+      </button>
+      <button type="button" class="btn icon-btn" data-action="fit" aria-label="全体表示" title="全体表示 (1)" aria-keyshortcuts="1">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fit"></use></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="dock" class="dock">
+    <section class="toolbar" aria-label="ツールバー">
+      <div class="tool-group" role="group" aria-label="ツール">
+        <button type="button" class="btn tool-btn" data-tool="brush" aria-pressed="true" title="ブラシ (B)" aria-keyshortcuts="B">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-brush"></use></svg>
+          <span class="tool-label">ブラシ</span>
+        </button>
+        <button type="button" class="btn tool-btn" data-tool="eraser" aria-pressed="false" title="消しゴム (E)" aria-keyshortcuts="E">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"></use></svg>
+          <span class="tool-label">消しゴム</span>
+        </button>
+        <button type="button" class="btn tool-btn" data-tool="hand" aria-pressed="false" title="手のひら：表示を移動 (H)" aria-keyshortcuts="H">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hand"></use></svg>
+          <span class="tool-label">手のひら</span>
+        </button>
+      </div>
+
+      <div class="tool-group" role="group" aria-label="色・太さ">
+        <button type="button" id="colorBtn" class="btn tool-btn desktop-only" data-action="color"
+                aria-expanded="false" aria-controls="stylePopover" aria-label="色（黒）" title="色">
+          <span class="color-glyph" aria-hidden="true"></span>
+          <span class="tool-label">色</span>
+        </button>
+        <button type="button" id="sizeBtn" class="btn tool-btn desktop-only" data-action="size"
+                aria-expanded="false" aria-controls="stylePopover" aria-label="太さ（6px）" title="太さ">
+          <span class="size-glyph" aria-hidden="true"></span>
+          <span class="tool-label">太さ</span>
+        </button>
+        <button type="button" id="styleBtn" class="btn tool-btn mobile-only" data-action="style"
+                aria-expanded="false" aria-controls="stylePopover" aria-label="色・太さ（黒、6px）">
+          <span class="style-glyph" aria-hidden="true"></span>
+          <span class="tool-label">色・太さ</span>
+        </button>
+      </div>
+
+      <div class="tool-group" role="group" aria-label="履歴">
+        <button type="button" class="btn tool-btn" data-action="undo" disabled title="戻す (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-undo"></use></svg>
+          <span class="tool-label">戻す</span>
+        </button>
+        <button type="button" class="btn tool-btn" data-action="redo" disabled title="やり直す (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-redo"></use></svg>
+          <span class="tool-label">やり直す</span>
+        </button>
+      </div>
+
+      <div class="tool-group" role="group" aria-label="保存・消去">
+        <button type="button" class="btn tool-btn wide-only" data-action="export" disabled title="描いた範囲をPNG画像で保存">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+          <span class="tool-label">PNG保存</span>
+        </button>
+        <button type="button" class="btn tool-btn wide-only danger-btn" data-action="clear" disabled title="すべて消去">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+          <span class="tool-label">全消去</span>
+        </button>
+        <button type="button" id="moreBtn" class="btn tool-btn narrow-only" data-action="more"
+                aria-expanded="false" aria-controls="morePopover" aria-label="その他（PNG保存・全消去）">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg>
+          <span class="tool-label">その他</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="stylePopover" class="popover style-popover" role="dialog" aria-label="色と太さ" data-mode="both" hidden>
+      <section class="pop-section" data-section="color">
+        <h2 id="colorHeading" class="pop-title">色</h2>
+        <div class="swatches" role="radiogroup" aria-labelledby="colorHeading">
+          <label class="swatch"><input type="radio" name="brushColor" value="#1F2328" aria-label="黒"><span class="swatch-ring"><span class="swatch-chip" style="--c:#1F2328"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#8C959F" aria-label="グレー"><span class="swatch-ring"><span class="swatch-chip" style="--c:#8C959F"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#E5484D" aria-label="赤"><span class="swatch-ring"><span class="swatch-chip" style="--c:#E5484D"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#F76B15" aria-label="橙"><span class="swatch-ring"><span class="swatch-chip" style="--c:#F76B15"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#FFC53D" aria-label="黄"><span class="swatch-ring"><span class="swatch-chip" style="--c:#FFC53D"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#30A46C" aria-label="緑"><span class="swatch-ring"><span class="swatch-chip" style="--c:#30A46C"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#3DB9E8" aria-label="水色"><span class="swatch-ring"><span class="swatch-chip" style="--c:#3DB9E8"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#1D63ED" aria-label="青"><span class="swatch-ring"><span class="swatch-chip" style="--c:#1D63ED"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#8E4EC6" aria-label="紫"><span class="swatch-ring"><span class="swatch-chip" style="--c:#8E4EC6"></span></span></label>
+          <label class="swatch"><input type="radio" name="brushColor" value="#FFFFFF" aria-label="白"><span class="swatch-ring"><span class="swatch-chip" style="--c:#FFFFFF"></span></span></label>
+          <label id="customSwatch" class="swatch swatch-custom" title="カスタム色">
+            <input type="color" id="customColor" value="#C2185B" aria-label="カスタム色">
+            <span class="swatch-ring"><span class="swatch-chip swatch-chip-custom"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="pop-section" data-section="size">
+        <div class="pop-title-row">
+          <h2 id="sizeHeading" class="pop-title">太さ</h2>
+          <output id="sizeOutput" class="size-output" for="sizeRange">6px</output>
+        </div>
+        <div class="size-row">
+          <input type="range" id="sizeRange" min="1" max="64" step="1" value="6" aria-labelledby="sizeHeading" aria-valuetext="6px">
+          <div class="size-preview" aria-hidden="true" title="実寸プレビュー"><span class="size-dot"></span></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="morePopover" class="popover more-popover" role="dialog" aria-label="その他の操作" hidden>
+      <button type="button" class="menu-item" data-action="export" disabled>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+        PNG保存
+      </button>
+      <button type="button" class="menu-item danger-btn" data-action="clear" disabled>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+        全消去
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="clearDialog" class="dialog" aria-labelledby="clearTitle" aria-describedby="clearDesc">
+    <form method="dialog">
+      <h2 id="clearTitle" class="dialog-title">すべて消去しますか？</h2>
+      <p id="clearDesc" class="dialog-text">キャンバス上の絵をすべて消します。消したあとでも「戻す」（<kbd data-mod-key>Ctrl</kbd>＋Z）で元に戻せます。</p>
+      <div class="dialog-actions">
+        <button type="submit" class="text-btn" value="cancel" autofocus>キャンセル</button>
+        <button type="submit" class="text-btn text-btn-danger" value="confirm">すべて消去</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
