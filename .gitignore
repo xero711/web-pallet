@@ -1,0 +1,5 @@
+.verify/
+.agy-session-settings.json
+.design-direction.json
+.design-inspect.json
+_site/
